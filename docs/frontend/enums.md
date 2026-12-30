@@ -396,3 +396,24 @@ Estado de ciclo de vida de un debt o loan.
 | `SETTLED` | `remainingAmount = 0`. Solo se puede editar `amount` (y por encima de lo ya liquidado).                                          |
 
 **Uso:** campo `status` en `DebtLoanResponseDto` y filtros de query (`?status=pending|settled|all`).
+
+## OccasionStatus
+
+Cómo va una ocasión. **Derivado, nunca almacenado**: sale de las deudas que la ocasión generó.
+
+| Valor | Descripción |
+| ----- | ----------- |
+| `EMPTY` | La ocasión existe pero todavía no tiene gastos |
+| `OPEN` | Queda al menos una deuda generada sin liquidar |
+| `SETTLED` | Tiene gastos y ninguna deuda pendiente |
+
+No hay botón de cerrar y no hay columna `status`. Una columna almacenada se desincronizaría la
+primera vez que el usuario liquida una deuda **desde Debts and Loans** — que es exactamente el
+flujo que el módulo existe para habilitar. Un estado derivado no puede mentir sobre sus filas.
+
+Caso de borde: una ocasión donde todo lo pagó otro y donde el usuario no participó genera cero
+deudas, así que sale `SETTLED`. Es correcto — a través de esta app no se debe nada.
+
+**Uso:** campo `status` en `OccasionResponseDto` y query `?status=` en `GET /occasions`.
+
+---

@@ -787,6 +787,218 @@ revierte el delta del pool.
 
 ---
 
+## Occasions (v1.0.0)
+
+Gastos compartidos atados a una ocasión: un viaje, una cena, un concierto. Registras el gasto
+una vez, dices quiénes participaron y con cuánto, y las partes de los demás se vuelven deudas
+reales — las mismas filas que ves en **Debts and Loans**, no una copia.
+
+Una ocasión tiene **una sola moneda**, fijada al crearla e **inmutable**. Las deudas se agrupan
+por `(LOWER(unaccent(reference)), currency)`, así que un viaje con gastos en PEN y USD partiría a
+la misma persona en dos grupos. Si hay dos monedas, son dos ocasiones.
+
+Las personas son **texto libre** (`reference`), igual que en Debts and Loans. No hay entidad de
+personas: "Ana" es "Ana".
+
+### Quién pagó, y por qué importa
+
+`paidBy` en el gasto distingue dos casos que generan deudas distintas:
+
+| `paidBy` | Qué pasa |
+| --- | --- |
+| `null` (**pagaste tú**) | Cada participante que no seas tú genera un `LOAN` a tu favor. Tu propia parte no genera nada: no te debes a ti mismo. |
+| `"Ana"` (**pagó otro**) | Tu parte genera un `DEBT` hacia Ana. Las partes de los demás **no generan deuda**. |
+
+Ese segundo caso tiene una razón estructural, no es un recorte: el modelo de deudas es **centrado
+en el usuario**. `reference` significa "la otra persona", así que la app puede representar "Ana te
+debe" y "le debes a Ana", pero **no** "Ana le debe a Luis". Cuando paga otro, las partes de los
+terceros se guardan igual —el total del gasto tiene que cuadrar— pero sin fila de deuda, porque no
+hay dónde ponerla honestamente.
+
+### Estados: derivados, nunca almacenados
+
+No hay botón de cerrar ni columna `status`. El estado sale de las deudas que la ocasión generó:
+
+| Estado | Cuándo |
+| --- | --- |
+| `EMPTY` | La ocasión existe pero no tiene gastos |
+| `OPEN` | Tiene al menos una deuda generada todavía pendiente |
+| `SETTLED` | Tiene gastos y ninguna deuda pendiente |
+
+Una columna almacenada se desincronizaría la primera vez que liquidas una deuda **desde el otro
+módulo**, que es precisamente el flujo que queremos que exista. Derivado no puede mentir.
+
+Caso de borde documentado: una ocasión cuyos gastos pagó otro y donde no participaste genera cero
+deudas, así que sale `SETTLED`. Es correcto — a través de esta app no se debe nada.
+
+### `GET /occasions?status=open|settled|all`
+
+Lista las ocasiones del usuario. Orden: `startDate DESC NULLS LAST, createdAt DESC`.
+
+- **Query:**
+  - `status` — `open | settled | all` opcional (default `all`). `open` incluye `EMPTY`.
+- **Response:** `200` — `OccasionResponseDto[]`
+
+```json
+[
+  {
+    "id": "uuid",
+    "userId": "uuid",
+    "name": "Cusco 2026",
+    "notes": "Cuatro días",
+    "currency": "PEN",
+    "startDate": "2026-12-20",
+    "endDate": "2026-12-24",
+    "status": "OPEN",
+    "expenseCount": 7,
+    "totalAmount": 560.0,
+    "myShare": 140.0,
+    "debtCount": 7,
+    "settledDebtCount": 4,
+    "pendingAmount": 240.0,
+    "createdAt": "2026-12-01T12:00:00.000Z",
+    "updatedAt": "2026-12-20T18:00:00.000Z"
+  }
+]
+```
+
+`totalAmount` es la suma de los gastos. `myShare` es lo que te tocó a ti. `pendingAmount` es la
+suma de `remainingAmount` de las deudas que la ocasión generó — no del total, que incluye lo que
+ya pagaste tú.
+
+### `GET /occasions/:id`
+
+- **Response:** `200` — `OccasionResponseDto`
+- `404 OCCS_001` si no existe o pertenece a otro usuario.
+
+### `POST /occasions`
+
+- **Body:**
+  - `name` — `string` obligatorio, 1-120
+  - `currency` — `PEN | USD | EUR` obligatorio, **inmutable después**
+  - `notes` — `string | null` opcional, max 500
+  - `startDate` / `endDate` — `YYYY-MM-DD | null` opcionales
+- **Response:** `201` — `OccasionResponseDto`
+
+### `PATCH /occasions/:id`
+
+Todos los campos opcionales. `currency` **no** es editable.
+
+- `400 OCCS_007` si el body trae `currency`.
+- `404 OCCS_001` si no existe.
+
+### `DELETE /occasions/:id`
+
+Soft delete. Borra en cascada sus gastos y las deudas que generaron.
+
+- `409 OCCS_008` si alguna de esas deudas tiene pagos registrados. Borrarla estaría borrando
+  dinero que efectivamente se movió; liquida o revierte esos pagos primero.
+
+### `GET /occasions/:id/expenses`
+
+Gastos de la ocasión con sus participantes. Orden: `date DESC, createdAt DESC`.
+
+- **Response:** `200` — `OccasionExpenseResponseDto[]`
+
+```json
+[
+  {
+    "id": "uuid",
+    "occasionId": "uuid",
+    "description": "Cena del viernes",
+    "amount": 560.0,
+    "date": "2026-12-20",
+    "categoryId": null,
+    "paidBy": null,
+    "shares": [
+      {
+        "id": "uuid",
+        "reference": "Mateo",
+        "amount": 140.0,
+        "isMe": true,
+        "debtLoanId": null,
+        "remainingAmount": null
+      },
+      {
+        "id": "uuid",
+        "reference": "Ana",
+        "amount": 140.0,
+        "isMe": false,
+        "debtLoanId": "uuid",
+        "remainingAmount": 140.0
+      }
+    ],
+    "createdAt": "2026-12-20T22:00:00.000Z",
+    "updatedAt": "2026-12-20T22:00:00.000Z"
+  }
+]
+```
+
+`debtLoanId` es `null` cuando la parte no generó deuda: la tuya, o la de un tercero en un gasto que
+pagó otro. `remainingAmount` espeja la deuda y es lo que permite mostrar el avance sin una segunda
+llamada.
+
+### `POST /occasions/:id/expenses`
+
+Crea el gasto **y sus deudas en la misma transacción**. O entra todo o no entra nada.
+
+- **Body:**
+  - `description` — `string` obligatorio, 1-200
+  - `amount` — `number` obligatorio, > 0, hasta 2 decimales
+  - `date` — `YYYY-MM-DD` obligatorio
+  - `categoryId` — `uuid | null` opcional
+  - `paidBy` — `string | null` opcional. `null` = pagaste tú
+  - `shares` — array obligatorio, mínimo 1:
+    - `reference` — `string` obligatorio, 1-100
+    - `amount` — `number` obligatorio, > 0, hasta 2 decimales
+    - `isMe` — `boolean` opcional (default `false`), **como máximo uno en `true`**
+- **Response:** `201` — `OccasionExpenseResponseDto`
+
+**El reparto se guarda siempre como montos fijos, nunca como porcentajes.** "Dividir en partes
+iguales" es una ayuda del cliente que reparte el monto y deja cada parte editable; el servidor
+recibe números. Guardar porcentajes obligaría a recalcular en cada lectura, y el redondeo haría que
+la suma dejara de dar el total.
+
+Validaciones:
+
+- `400 OCCS_003` si `sum(shares.amount) != amount`.
+- `400 OCCS_004` si `shares` viene vacío.
+- `400 OCCS_005` si más de una parte trae `isMe: true`.
+- `400 OCCS_009` si `paidBy` coincide con la parte marcada `isMe` — si pagaste tú, `paidBy` va nulo.
+- `400 OCCS_010` si hay `reference` repetidos dentro del mismo gasto.
+- `404 OCCS_001` si la ocasión no existe.
+
+### `PATCH /occasions/:id/expenses/:expenseId`
+
+Mismo body que el POST, todo opcional. Si el body toca `amount`, `shares` o `paidBy`, las deudas
+generadas se **regeneran**.
+
+- `409 OCCS_008` si alguna deuda a regenerar ya tiene pagos registrados.
+- `404 OCCS_006` si el gasto no existe o no pertenece a la ocasión.
+
+### `DELETE /occasions/:id/expenses/:expenseId`
+
+Borra el gasto y las deudas que generó, en la misma transacción.
+
+- `409 OCCS_008` si alguna de esas deudas tiene pagos registrados.
+- `404 OCCS_006` si no existe.
+
+### Cómo se enlaza con Debts and Loans
+
+Cada parte que genera deuda crea una fila en `debt_loans` con `sourceOccasionShareId` apuntando a
+ella. Es el mismo patrón que ya usa Monthly Service Payments con `sourceMonthlyServicePaymentId`:
+**dos columnas nullable, no un `sourceType` + `sourceId` genérico**, para no perder integridad
+referencial a cambio de una flexibilidad que nadie pidió.
+
+Consecuencia práctica: la deuda es una fila normal. Aparece en `GET /debts-loans` como cualquier
+otra, se liquida con los endpoints de siempre, y la ocasión ve el resultado porque lee
+`remainingAmount` de esa misma fila. Un solo registro, dos vistas, nada que sincronizar.
+
+`DebtLoanResponseDto` gana `occasion` — `{ "id": "uuid", "name": "Cusco 2026" } | null` — para que
+la lista de deudas pueda decir de dónde salió cada una sin una segunda llamada.
+
+---
+
 ## Transactions
 
 ### `POST /transactions`
