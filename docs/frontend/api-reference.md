@@ -879,12 +879,17 @@ ya pagaste tú.
   - `notes` — `string | null` opcional, max 500
   - `startDate` / `endDate` — `YYYY-MM-DD | null` opcionales
 - **Response:** `201` — `OccasionResponseDto`
+- `400 OCCS_011` si `endDate` es anterior a `startDate`.
 
 ### `PATCH /occasions/:id`
 
 Todos los campos opcionales. `currency` **no** es editable.
 
-- `400 OCCS_007` si el body trae `currency`.
+- `400 OCCS_007` si el body trae `currency` — incluso si coincide con la almacenada. Un cliente que
+  la sigue mandando cree que puede cambiarla; el día que mande otra no debería ser la primera vez
+  que se entera.
+- `400 OCCS_011` si el resultado deja `endDate` antes de `startDate`. Se valida sobre el resultado
+  COMBINADO: mover solo una de las dos fechas se compara contra la otra tal como está guardada.
 - `404 OCCS_001` si no existe.
 
 ### `DELETE /occasions/:id`
@@ -936,7 +941,12 @@ Gastos de la ocasión con sus participantes. Orden: `date DESC, createdAt DESC`.
 
 `debtLoanId` es `null` cuando la parte no generó deuda: la tuya, o la de un tercero en un gasto que
 pagó otro. `remainingAmount` espeja la deuda y es lo que permite mostrar el avance sin una segunda
-llamada.
+llamada. Ojo con el caso de una deuda ya liquidada: llega con `debtLoanId` y `remainingAmount: 0`,
+no con ambos en `null` — así el cliente puede distinguir "ya pagó" de "nunca debió".
+
+El orden de `shares` es estable y parte del contrato: **tu parte primero, después alfabético por
+`reference`**. Sin un orden explícito la relación vuelve en orden de heap y la lista de
+participantes se reacomoda sola en cada edición.
 
 ### `POST /occasions/:id/expenses`
 
@@ -985,7 +995,7 @@ Borra el gasto y las deudas que generó, en la misma transacción.
 
 ### Cómo se enlaza con Debts and Loans
 
-Cada parte que genera deuda crea una fila en `debt_loans` con `sourceOccasionShareId` apuntando a
+Cada parte que genera deuda crea una fila en `debts_loans` con `sourceOccasionShareId` apuntando a
 ella. Es el mismo patrón que ya usa Monthly Service Payments con `sourceMonthlyServicePaymentId`:
 **dos columnas nullable, no un `sourceType` + `sourceId` genérico**, para no perder integridad
 referencial a cambio de una flexibilidad que nadie pidió.

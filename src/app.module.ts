@@ -21,6 +21,7 @@ import { HabitsModule } from './modules/habits/presentation/habits.module';
 import { HealthModule } from './modules/health/health.module';
 import { MonthlyServicePaymentsModule } from './modules/monthly-service-payments/presentation/monthly-service-payments.module';
 import { MonthlyServicesModule } from './modules/monthly-services/presentation/monthly-services.module';
+import { OccasionsModule } from './modules/occasions/presentation/occasions.module';
 import { QuickTasksModule } from './modules/quick-tasks/presentation/quick-tasks.module';
 import { RemindersModule } from './modules/reminders/presentation/reminders.module';
 import { ReportsModule } from './modules/reports/presentation/reports.module';
@@ -46,6 +47,7 @@ import { AppService } from './app.service';
     DebtsLoansModule,
     BudgetMovementsModule,
     MonthlyServicePaymentsModule,
+    OccasionsModule,
     TasksModule,
     ReportsModule,
     AlertsModule,
