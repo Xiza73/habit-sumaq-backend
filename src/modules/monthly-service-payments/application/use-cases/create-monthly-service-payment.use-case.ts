@@ -10,6 +10,7 @@ import { DomainException } from '@common/exceptions/domain.exception';
 import { toCents } from '@common/money/to-cents';
 import { CurrencyPoolService } from '@modules/currency-pools/application/currency-pool.service';
 import { DebtLoanSettlementComposer } from '@modules/debts-loans/application/services/debt-loan-settlement-composer';
+import { DebtLoanType } from '@modules/debts-loans/domain/enums/debt-loan-type.enum';
 import { type MonthlyService } from '@modules/monthly-services/domain/monthly-service.entity';
 import { MonthlyServiceRepository } from '@modules/monthly-services/domain/monthly-service.repository';
 import { dayInTimezone } from '@modules/monthly-services/infrastructure/timezone/day-in-timezone';
@@ -161,7 +162,9 @@ export class CreateMonthlyServicePaymentUseCase {
           reference: participant.reference,
           currency: service.currency as Currency,
           amount: participant.amount,
-          sourceMonthlyServicePaymentId: persisted.id,
+          // The user fronted the bill, so every participant owes them back.
+          type: DebtLoanType.LOAN,
+          source: { kind: 'monthly-service-payment' as const, id: persisted.id },
           description: loanDescription,
         };
         if (participant.alreadyPaid) {

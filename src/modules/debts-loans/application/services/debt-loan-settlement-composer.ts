@@ -14,19 +14,35 @@ import { DebtLoanPaymentRepository } from '../../domain/debt-loan-payment.reposi
 import { DebtLoanStatus } from '../../domain/enums/debt-loan-status.enum';
 import { DebtLoanType } from '../../domain/enums/debt-loan-type.enum';
 
+/**
+ * What produced the debt. A discriminated union rather than a loose
+ * `sourceType` + `sourceId` pair, so the caller cannot name one kind and pass
+ * the other's id — and so adding a third origin fails to compile here instead
+ * of silently writing a null column.
+ */
+export type LinkedDebtSource =
+  | { kind: 'monthly-service-payment'; id: string }
+  | { kind: 'occasion-share'; id: string };
+
 export interface CreateLinkedDebtLoanInput {
   userId: string;
   reference: string;
   currency: Currency;
   amount: number;
-  sourceMonthlyServicePaymentId: string;
   /**
-   * Human-readable origin label for the generated `LOAN`, e.g.
-   * `"Netflix · 2026-07"` (`{service.name} · {period}"`). Built by the
-   * caller (`CreateMonthlyServicePaymentUseCase`, which has `service` and
-   * `period` in scope) — this composer stays agnostic of the
-   * monthly-services domain. Optional/`null` for callers that don't have
-   * an origin to describe.
+   * Direction of the obligation.
+   *
+   * `LOAN` when the user fronted the money and is owed it back — a shared
+   * service payment, or an occasion expense the user paid. `DEBT` when someone
+   * else paid and the user owes their share.
+   */
+  type: DebtLoanType;
+  source: LinkedDebtSource;
+  /**
+   * Human-readable origin label for the generated row, e.g.
+   * `"Netflix · 2026-07"` or `"Cusco 2026 · Cena del viernes"`. Built by the
+   * caller, which has the names in scope — this composer stays agnostic of
+   * both domains. Optional/`null` for callers with no origin to describe.
    */
   description?: string | null;
 }
@@ -62,7 +78,7 @@ export class DebtLoanSettlementComposer {
   ) {}
 
   /**
-   * Creates a PENDING `LOAN` linked to `sourceMonthlyServicePaymentId`.
+   * Creates a PENDING debt of the requested direction, linked to its origin.
    * Pool-neutral (same semantics as `CreateDebtLoanUseCase` — creating an
    * obligation never moves money) — the caller settles it later via
    * `createAndSettleLinked` (same call) or the regular
@@ -73,7 +89,7 @@ export class DebtLoanSettlementComposer {
     const debt = new DebtLoan(
       randomUUID(),
       input.userId,
-      DebtLoanType.LOAN,
+      input.type,
       null,
       input.currency,
       input.amount,
@@ -85,7 +101,8 @@ export class DebtLoanSettlementComposer {
       now,
       now,
       null,
-      input.sourceMonthlyServicePaymentId,
+      input.source.kind === 'monthly-service-payment' ? input.source.id : null,
+      input.source.kind === 'occasion-share' ? input.source.id : null,
     );
     return this.repo.save(debt, manager);
   }

@@ -64,6 +64,10 @@ import { DebtsLoansController } from './debts-loans.controller';
     DeleteDebtLoanPaymentUseCase,
     DebtLoanSettlementComposer,
   ],
-  exports: [DebtLoanRepository, DebtLoanSettlementComposer],
+  // `DebtLoanPaymentRepository` is exported for Occasions: regenerating or
+  // deleting an occasion expense must refuse when real money already moved
+  // against the debts it generated, and payment rows are the only record of
+  // that. Read-only use — occasions never writes payment history.
+  exports: [DebtLoanRepository, DebtLoanPaymentRepository, DebtLoanSettlementComposer],
 })
 export class DebtsLoansModule {}

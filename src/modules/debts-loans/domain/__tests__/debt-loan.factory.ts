@@ -27,6 +27,7 @@ export function buildDebtLoan(
     updatedAt: Date;
     deletedAt: Date | null;
     sourceMonthlyServicePaymentId: string | null;
+    sourceOccasionShareId: string | null;
   }> = {},
 ): DebtLoan {
   const amount = overrides.amount ?? 100;
@@ -46,5 +47,6 @@ export function buildDebtLoan(
     overrides.updatedAt ?? new Date('2026-01-15T12:00:00.000Z'),
     overrides.deletedAt ?? null,
     overrides.sourceMonthlyServicePaymentId ?? null,
+    overrides.sourceOccasionShareId ?? null,
   );
 }

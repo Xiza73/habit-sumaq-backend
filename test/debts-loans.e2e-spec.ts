@@ -56,11 +56,13 @@ describe('DebtsLoansController (e2e)', () => {
     save: jest.fn().mockImplementation((d) => Promise.resolve(d)),
     softDelete: jest.fn(),
     findBySourcePaymentIds: jest.fn().mockResolvedValue([]),
+    findBySourceOccasionShareIds: jest.fn().mockResolvedValue([]),
   };
 
   const mockPaymentRepo: jest.Mocked<DebtLoanPaymentRepository> = {
     create: jest.fn().mockImplementation((p) => Promise.resolve(p)),
     findByDebtLoanId: jest.fn().mockResolvedValue([]),
+    existsForDebtLoanIds: jest.fn().mockResolvedValue(false),
     findById: jest.fn(),
     update: jest.fn().mockImplementation((p) => Promise.resolve(p)),
     deleteById: jest.fn(),

@@ -207,6 +207,7 @@ export class DebtLoanRepositoryImpl extends DebtLoanRepository {
       updatedAt: debt.updatedAt,
       deletedAt: debt.deletedAt,
       sourceMonthlyServicePaymentId: debt.sourceMonthlyServicePaymentId,
+      sourceOccasionShareId: debt.sourceOccasionShareId,
     });
     return this.toDomain(saved);
   }
@@ -230,6 +231,21 @@ export class DebtLoanRepositoryImpl extends DebtLoanRepository {
     return rows.map((r) => this.toDomain(r));
   }
 
+  async findBySourceOccasionShareIds(
+    shareIds: string[],
+    manager?: EntityManager,
+  ): Promise<DebtLoan[]> {
+    if (shareIds.length === 0) return [];
+    const m = manager ?? this.ormRepo.manager;
+    const rows = await m.find(DebtLoanOrmEntity, {
+      where: { sourceOccasionShareId: In(shareIds), deletedAt: IsNull() },
+      // Same stable order as `findBySourcePaymentIds` — these rows feed a
+      // frontend-visible array, and heap order reshuffles after any update.
+      order: { createdAt: 'ASC', id: 'ASC' },
+    });
+    return rows.map((r) => this.toDomain(r));
+  }
+
   private toDomain(orm: DebtLoanOrmEntity): DebtLoan {
     return new DebtLoan(
       orm.id,
@@ -247,6 +263,7 @@ export class DebtLoanRepositoryImpl extends DebtLoanRepository {
       orm.updatedAt,
       orm.deletedAt,
       orm.sourceMonthlyServicePaymentId,
+      orm.sourceOccasionShareId,
     );
   }
 }
