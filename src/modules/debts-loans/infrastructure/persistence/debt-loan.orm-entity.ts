@@ -71,4 +71,7 @@ export class DebtLoanOrmEntity {
 
   @Column({ type: 'uuid', nullable: true })
   sourceMonthlyServicePaymentId: string | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  sourceOccasionShareId: string | null;
 }

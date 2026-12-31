@@ -29,10 +29,12 @@ describe('DebtLoanSettlementComposer', () => {
       save: jest.fn().mockImplementation((d) => Promise.resolve(d)),
       softDelete: jest.fn(),
       findBySourcePaymentIds: jest.fn().mockResolvedValue([]),
+      findBySourceOccasionShareIds: jest.fn().mockResolvedValue([]),
     };
     paymentRepo = {
       create: jest.fn().mockImplementation((p) => Promise.resolve(p)),
       findByDebtLoanId: jest.fn(),
+      existsForDebtLoanIds: jest.fn().mockResolvedValue(false),
       findById: jest.fn(),
       update: jest.fn(),
       deleteById: jest.fn(),
@@ -49,7 +51,8 @@ describe('DebtLoanSettlementComposer', () => {
         reference: 'Ana',
         currency: Currency.PEN,
         amount: 100,
-        sourceMonthlyServicePaymentId: 'payment-1',
+        type: DebtLoanType.LOAN,
+        source: { kind: 'monthly-service-payment', id: 'payment-1' },
       });
 
       expect(repo.save).toHaveBeenCalledTimes(1);
@@ -69,7 +72,8 @@ describe('DebtLoanSettlementComposer', () => {
         reference: 'Luis',
         currency: Currency.USD,
         amount: 80,
-        sourceMonthlyServicePaymentId: 'payment-2',
+        type: DebtLoanType.LOAN,
+        source: { kind: 'monthly-service-payment', id: 'payment-2' },
       });
 
       expect(pool.applyDelta).not.toHaveBeenCalled();
@@ -82,7 +86,8 @@ describe('DebtLoanSettlementComposer', () => {
         reference: 'Carla',
         currency: Currency.EUR,
         amount: 45.5,
-        sourceMonthlyServicePaymentId: 'payment-3',
+        type: DebtLoanType.LOAN,
+        source: { kind: 'monthly-service-payment', id: 'payment-3' },
       });
 
       expect(result.reference).toBe('Carla');
@@ -97,7 +102,8 @@ describe('DebtLoanSettlementComposer', () => {
         reference: 'Ana',
         currency: Currency.PEN,
         amount: 100,
-        sourceMonthlyServicePaymentId: 'payment-1',
+        type: DebtLoanType.LOAN,
+        source: { kind: 'monthly-service-payment', id: 'payment-1' },
         description: 'Netflix · 2026-07',
       });
 
@@ -112,7 +118,8 @@ describe('DebtLoanSettlementComposer', () => {
         reference: 'Ana',
         currency: Currency.PEN,
         amount: 100,
-        sourceMonthlyServicePaymentId: 'payment-1',
+        type: DebtLoanType.LOAN,
+        source: { kind: 'monthly-service-payment', id: 'payment-1' },
       });
 
       expect(result.status).toBe(DebtLoanStatus.SETTLED);
@@ -129,7 +136,8 @@ describe('DebtLoanSettlementComposer', () => {
         reference: 'Ana',
         currency: Currency.PEN,
         amount: 100,
-        sourceMonthlyServicePaymentId: 'payment-1',
+        type: DebtLoanType.LOAN,
+        source: { kind: 'monthly-service-payment', id: 'payment-1' },
       });
 
       expect(paymentRepo.create).toHaveBeenCalledTimes(1);
@@ -145,7 +153,8 @@ describe('DebtLoanSettlementComposer', () => {
         reference: 'Ana',
         currency: Currency.PEN,
         amount: 100,
-        sourceMonthlyServicePaymentId: 'payment-1',
+        type: DebtLoanType.LOAN,
+        source: { kind: 'monthly-service-payment', id: 'payment-1' },
       });
 
       expect(pool.applyDelta).toHaveBeenCalledWith(USER, Currency.PEN, 100, FAKE_MGR);
@@ -157,7 +166,8 @@ describe('DebtLoanSettlementComposer', () => {
         reference: 'Luis',
         currency: Currency.USD,
         amount: 37.25,
-        sourceMonthlyServicePaymentId: 'payment-2',
+        type: DebtLoanType.LOAN,
+        source: { kind: 'monthly-service-payment', id: 'payment-2' },
       });
 
       expect(result.status).toBe(DebtLoanStatus.SETTLED);
@@ -170,7 +180,8 @@ describe('DebtLoanSettlementComposer', () => {
         reference: 'Ana',
         currency: Currency.PEN,
         amount: 100,
-        sourceMonthlyServicePaymentId: 'payment-1',
+        type: DebtLoanType.LOAN,
+        source: { kind: 'monthly-service-payment', id: 'payment-1' },
         description: 'Netflix · 2026-07',
       });
 

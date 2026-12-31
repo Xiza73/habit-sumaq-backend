@@ -727,21 +727,32 @@ no es inventar el reparto: es **generalizar el origen**.
 
 ### Entregables
 
-- [ ] Migración: tablas `occasions`, `occasion_expenses`, `occasion_shares`, más la columna
-      `sourceOccasionShareId` (nullable, FK) en `debt_loans`.
-- [ ] Entidades de dominio + repositorios (`Occasion`, `OccasionExpense`, `OccasionShare`).
-- [ ] **Generalizar `CreateLinkedDebtLoanInput`**: hoy exige `sourceMonthlyServicePaymentId: string`
+- [x] Migración: tablas `occasions`, `occasion_expenses`, `occasion_shares`, más la columna
+      `sourceOccasionShareId` (nullable, FK) en `debts_loans`.
+- [x] Entidades de dominio + repositorios (`Occasion`, `OccasionExpense`, `OccasionShare`).
+- [x] **Generalizar `CreateLinkedDebtLoanInput`**: hoy exige `sourceMonthlyServicePaymentId: string`
       con nombre propio. Pasa a aceptar el origen que corresponda, mapeado a una de las dos columnas
       nullable. **No** un `sourceType` + `sourceId` polimórfico: perdería integridad referencial a
       cambio de una flexibilidad que nadie pidió, y los orígenes van a ser dos.
-- [ ] Use cases: List, Get, Create, Update, Delete de ocasión; List, Create, Update, Delete de gasto.
+      Quedó como unión discriminada `LinkedDebtSource`, y además hubo que soltar un SEGUNDO
+      supuesto: el `type` estaba clavado en `LOAN`. Sin eso, "pagó otro" era irrepresentable.
+- [x] Use cases: List, Get, Create, Update, Delete de ocasión; List, Create, Update, Delete de gasto.
       El create de gasto genera sus deudas en la misma transacción.
-- [ ] `status` derivado (`EMPTY | OPEN | SETTLED`) y agregados (`totalAmount`, `myShare`,
+- [x] `status` derivado (`EMPTY | OPEN | SETTLED`) y agregados (`totalAmount`, `myShare`,
       `pendingAmount`, `debtCount`, `settledDebtCount`) calculados en query, sin columnas.
+      Tres CTEs separados, **no** una cadena de joins: `occasions → expenses → shares → debts`
+      encadenado devuelve una fila por participante y `SUM(e.amount)` cuenta el gasto una vez por
+      cada uno. Hay test de integración contra Postgres real que lo prueba.
 - [ ] `DebtLoanResponseDto` gana `occasion: { id, name } | null`, para que la lista de deudas diga
-      de dónde salió cada una sin una segunda llamada.
-- [ ] Códigos `OCCS_001`–`OCCS_010` en `error-codes.md`, `DOMAIN_HTTP_MAP` y `ERROR_CODES`.
-- [ ] Unit tests de cada use case + e2e de los endpoints.
+      de dónde salió cada una sin una segunda llamada. **Pendiente, en su propio slice**: obliga a
+      que `DebtsLoansModule` dependa de `OccasionsModule`, que ya depende de él — un `forwardRef`
+      mutuo por una etiqueta de display. La fila ya guarda `sourceOccasionShareId` y la
+      `description` ya dice `"Cusco 2026 · Cena del viernes"`, así que nada se pierde mientras tanto.
+- [x] Códigos `OCCS_001`–`OCCS_010` en `error-codes.md`, `DOMAIN_HTTP_MAP` y `ERROR_CODES`.
+      Se sumó `OCCS_011` (`endDate` anterior a `startDate`): sin él, el CHECK de Postgres
+      respondía 500 a un input perfectamente normal.
+- [x] Unit tests de cada use case + e2e de los endpoints. 1112 unit, 255 e2e, 36 de integración;
+      100% de statements en los use cases.
 
 ### Riesgos conocidos
 

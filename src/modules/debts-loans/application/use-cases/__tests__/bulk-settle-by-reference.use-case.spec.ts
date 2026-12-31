@@ -34,10 +34,12 @@ describe('BulkSettleByReferenceUseCase', () => {
       save: jest.fn().mockImplementation((d) => Promise.resolve(d)),
       softDelete: jest.fn(),
       findBySourcePaymentIds: jest.fn().mockResolvedValue([]),
+      findBySourceOccasionShareIds: jest.fn().mockResolvedValue([]),
     };
     paymentRepo = {
       create: jest.fn().mockImplementation((p) => Promise.resolve(p)),
       findByDebtLoanId: jest.fn(),
+      existsForDebtLoanIds: jest.fn().mockResolvedValue(false),
       findById: jest.fn(),
       update: jest.fn(),
       deleteById: jest.fn(),

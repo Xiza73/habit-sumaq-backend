@@ -81,6 +81,7 @@ describe('ReportsController (e2e)', () => {
     save: jest.fn(),
     softDelete: jest.fn(),
     findBySourcePaymentIds: jest.fn().mockResolvedValue([]),
+    findBySourceOccasionShareIds: jest.fn().mockResolvedValue([]),
     aggregateByReference: jest.fn(),
     findPendingByNormalizedReference: jest.fn(),
     findPendingByReferenceCurrencyType: jest.fn(),

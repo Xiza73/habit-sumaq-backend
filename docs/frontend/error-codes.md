@@ -292,5 +292,6 @@ Gastos compartidos atados a una ocasión. Ver
 | `OCCS_008` | 409  | Hay pagos registrados sobre esas deudas            | Borrar o regenerar un gasto cuyas deudas ya recibieron pagos. Liquida o revierte esos pagos primero.|
 | `OCCS_009` | 400  | Quien pagó no puede ser tu propia parte            | `paidBy` coincide con el `share` marcado `isMe`. Si pagaste tú, `paidBy` va nulo.                   |
 | `OCCS_010` | 400  | Hay participantes repetidos en el gasto            | Dos `shares` con el mismo `reference`.                                                              |
+| `OCCS_011` | 400  | La fecha de fin no puede ser anterior a la de inicio | POST o PATCH de ocasión con `endDate < startDate`. También cuando el PATCH mueve solo una de las dos. |
 
 ---

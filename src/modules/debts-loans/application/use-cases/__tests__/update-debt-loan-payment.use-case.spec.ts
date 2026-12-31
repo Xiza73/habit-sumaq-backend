@@ -59,10 +59,12 @@ describe('UpdateDebtLoanPaymentUseCase', () => {
       save: jest.fn().mockImplementation((d) => Promise.resolve(d)),
       softDelete: jest.fn(),
       findBySourcePaymentIds: jest.fn().mockResolvedValue([]),
+      findBySourceOccasionShareIds: jest.fn().mockResolvedValue([]),
     };
     paymentRepo = {
       create: jest.fn(),
       findByDebtLoanId: jest.fn(),
+      existsForDebtLoanIds: jest.fn().mockResolvedValue(false),
       findById: jest.fn(),
       update: jest.fn().mockImplementation((p) => Promise.resolve(p)),
       deleteById: jest.fn(),

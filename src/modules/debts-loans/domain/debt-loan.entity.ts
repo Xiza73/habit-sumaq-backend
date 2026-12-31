@@ -44,6 +44,15 @@ export class DebtLoan {
     public updatedAt: Date,
     public deletedAt: Date | null,
     readonly sourceMonthlyServicePaymentId: string | null = null,
+    /**
+     * The occasion share that generated this debt, when one did.
+     *
+     * A SECOND nullable origin beside the monthly-service one, rather than a
+     * polymorphic `sourceType` + `sourceId`: a polymorphic pair cannot be a
+     * foreign key at all, so it would trade real referential integrity for a
+     * flexibility nobody asked for. There are two origins, not twenty.
+     */
+    readonly sourceOccasionShareId: string | null = null,
   ) {}
 
   isPending(): boolean {
