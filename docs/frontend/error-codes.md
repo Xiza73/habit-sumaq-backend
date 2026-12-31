@@ -274,3 +274,24 @@ Los errores de validación incluyen `details` con información por campo:
 ```
 
 Usa `details` para mostrar errores inline en los campos del formulario.
+
+## Occasions
+
+Gastos compartidos atados a una ocasión. Ver
+[`api-reference.md#occasions-v100`](api-reference.md#occasions-v100).
+
+| Código     | HTTP | Descripción                                        | Cuándo ocurre                                                                                      |
+| ---------- | ---- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `OCCS_001` | 404  | Ocasión no encontrada                              | Cualquier endpoint con un `:id` que no existe o es de otro usuario.                                 |
+| `OCCS_002` | 403  | No tienes acceso a esta ocasión                    | La ocasión existe pero pertenece a otro usuario.                                                    |
+| `OCCS_003` | 400  | Las partes no suman el total del gasto             | `sum(shares.amount) != amount`. El reparto se guarda en montos fijos, así que tiene que cuadrar.    |
+| `OCCS_004` | 400  | Un gasto necesita al menos un participante         | `shares` vacío.                                                                                     |
+| `OCCS_005` | 400  | Solo una parte puede ser la tuya                   | Más de un `share` con `isMe: true`.                                                                 |
+| `OCCS_006` | 404  | Gasto no encontrado                                | `:expenseId` que no existe o no pertenece a esa ocasión.                                            |
+| `OCCS_007` | 400  | La moneda de una ocasión no se puede cambiar       | PATCH con `currency`. Las deudas se agrupan por moneda; cambiarla partiría a la misma persona.      |
+| `OCCS_008` | 409  | Hay pagos registrados sobre esas deudas            | Borrar o regenerar un gasto cuyas deudas ya recibieron pagos. Liquida o revierte esos pagos primero.|
+| `OCCS_009` | 400  | Quien pagó no puede ser tu propia parte            | `paidBy` coincide con el `share` marcado `isMe`. Si pagaste tú, `paidBy` va nulo.                   |
+| `OCCS_010` | 400  | Hay participantes repetidos en el gasto            | Dos `shares` con el mismo `reference`.                                                              |
+| `OCCS_011` | 400  | La fecha de fin no puede ser anterior a la de inicio | POST o PATCH de ocasión con `endDate < startDate`. También cuando el PATCH mueve solo una de las dos. |
+
+---

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 
-import { type EntityManager, Repository } from 'typeorm';
+import { type EntityManager, In, Repository } from 'typeorm';
 
 import { DebtLoanPayment } from '../../domain/debt-loan-payment.entity';
 import { DebtLoanPaymentRepository } from '../../domain/debt-loan-payment.repository';
@@ -74,6 +74,14 @@ export class DebtLoanPaymentRepositoryImpl extends DebtLoanPaymentRepository {
   async deleteById(id: string, manager?: EntityManager): Promise<void> {
     const m = manager ?? this.ormRepo.manager;
     await m.delete(DebtLoanPaymentOrmEntity, { id });
+  }
+
+  async existsForDebtLoanIds(debtLoanIds: string[], manager?: EntityManager): Promise<boolean> {
+    if (debtLoanIds.length === 0) return false;
+    const m = manager ?? this.ormRepo.manager;
+    return m.exists(DebtLoanPaymentOrmEntity, {
+      where: { debtLoanId: In(debtLoanIds) },
+    });
   }
 
   private toDomain(orm: DebtLoanPaymentOrmEntity): DebtLoanPayment {

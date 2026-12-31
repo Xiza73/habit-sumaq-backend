@@ -22,6 +22,7 @@ describe('DeleteDebtLoanUseCase', () => {
       save: jest.fn(),
       softDelete: jest.fn(),
       findBySourcePaymentIds: jest.fn().mockResolvedValue([]),
+      findBySourceOccasionShareIds: jest.fn().mockResolvedValue([]),
     };
     logger = buildMockPinoLogger();
     useCase = new DeleteDebtLoanUseCase(repo, logger as unknown as PinoLogger);

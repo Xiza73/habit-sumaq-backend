@@ -26,10 +26,12 @@ describe('ListDebtLoanPaymentsUseCase', () => {
       save: jest.fn(),
       softDelete: jest.fn(),
       findBySourcePaymentIds: jest.fn().mockResolvedValue([]),
+      findBySourceOccasionShareIds: jest.fn().mockResolvedValue([]),
     };
     paymentRepo = {
       create: jest.fn(),
       findByDebtLoanId: jest.fn(),
+      existsForDebtLoanIds: jest.fn().mockResolvedValue(false),
       findById: jest.fn(),
       update: jest.fn(),
       deleteById: jest.fn(),

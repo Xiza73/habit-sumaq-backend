@@ -450,3 +450,128 @@ ChoreLog {
 | 17 | `intervalUnit ∈ {days, weeks, months, years}`                               | Chore  |
 | 18 | Una chore con logs no puede eliminarse (sólo archivarse)                    | Chore  |
 | 19 | `startDate` no cambia después de creada                                     | Chore  |
+
+## Módulo Occasions (Gastos compartidos por ocasión)
+
+Un viaje, una cena, un concierto: algo que ocurre una vez, donde varias personas gastan y después
+hay que repartir. Se registra el gasto una sola vez, se dice quién participó y con cuánto, y las
+partes ajenas se vuelven **deudas reales** — las mismas filas de `DebtLoan` que el usuario ya ve en
+Debts and Loans, no una copia que haya que mantener en sync.
+
+### Occasion
+
+```typescript
+Occasion {
+  id: UUID
+  userId: UUID                    // FK → User
+  name: string                    // "Cusco 2026", "Cena del viernes" (1-120)
+  notes: string | null            // texto libre (≤500)
+  currency: 'PEN'|'USD'|'EUR'     // INMUTABLE después de crear
+  startDate: Date | null          // YYYY-MM-DD
+  endDate: Date | null
+  createdAt / updatedAt / deletedAt
+}
+```
+
+**La moneda es inmutable, y no por comodidad.** Las deudas se agrupan por
+`(LOWER(unaccent(reference)), currency)`. Un viaje con gastos en PEN y USD partiría a la misma
+persona en dos grupos de deuda, y el total de la ocasión sumaría peras con manzanas. Dos monedas
+son dos ocasiones.
+
+### OccasionExpense
+
+```typescript
+OccasionExpense {
+  id: UUID
+  userId: UUID                    // FK → User (denormalizado, como el resto del dominio)
+  occasionId: UUID                // FK → Occasion
+  description: string             // "Cena del viernes" (1-200)
+  amount: number                  // NUMERIC(15,2), > 0 — el total del gasto
+  date: Date                      // YYYY-MM-DD
+  categoryId: UUID | null         // FK → Category, opcional
+  paidBy: string | null           // reference de quien pagó. null = pagó el usuario
+  createdAt / updatedAt / deletedAt
+}
+```
+
+### OccasionShare
+
+```typescript
+OccasionShare {
+  id: UUID
+  expenseId: UUID                 // FK → OccasionExpense (CASCADE)
+  reference: string               // "Ana" (1-100) — texto libre, igual que en DebtLoan
+  amount: number                  // NUMERIC(15,2), > 0 — lo que le tocó
+  isMe: boolean                   // la parte del propio usuario. Máximo una por gasto
+}
+```
+
+**El reparto se guarda en montos fijos, nunca en porcentajes.** "Dividir en partes iguales" es una
+ayuda de la UI que reparte el total y deja cada monto editable; lo que llega y lo que se guarda son
+números. Con porcentajes habría que recalcular en cada lectura y el redondeo haría que la suma
+dejara de dar el total — exactamente el bug que una app de dinero no puede tener.
+
+Invariante dura: `sum(shares.amount) == expense.amount`. Si no cuadra, no entra (`OCCS_003`).
+
+### Generación de deudas
+
+Al crear el gasto, **en la misma transacción**, cada parte se evalúa:
+
+| `paidBy` | Parte | Resultado |
+| --- | --- | --- |
+| `null` (pagó el usuario) | `isMe: true` | ninguna deuda — no te debes a ti mismo |
+| `null` | otra persona | un `LOAN` por `amount`, a favor del usuario |
+| `"Ana"` (pagó otro) | `isMe: true` | un `DEBT` por `amount`, hacia Ana |
+| `"Ana"` | otra persona | **ninguna deuda** |
+
+La fila generada lleva `sourceOccasionShareId` apuntando a su parte. Mismo patrón que
+`sourceMonthlyServicePaymentId`: **dos columnas nullable, no un `sourceType` + `sourceId`
+genérico** — un polimórfico cambiaría integridad referencial real por una flexibilidad que nadie
+pidió, y solo van a existir dos orígenes.
+
+### La limitación que define el módulo
+
+La última fila de esa tabla no es un recorte de alcance: es estructural.
+
+**El modelo de deudas es centrado en el usuario.** `reference` significa "la otra persona", así que
+`DebtLoan` puede expresar "Ana te debe" y "le debes a Ana", pero **no puede expresar "Ana le debe a
+Luis"**. Cuando paga un tercero, las partes de los otros terceros son deudas entre dos personas que
+no son el usuario, y no hay dónde ponerlas.
+
+Esas partes **se guardan igual**, porque el gasto tiene que cuadrar y la ocasión tiene que poder
+decir quiénes estuvieron. Simplemente no inventan filas de deuda que el modelo no sostiene.
+Representar deudas entre terceros sería otro producto.
+
+### Estado: derivado, nunca almacenado
+
+No hay botón de cerrar ni columna `status`:
+
+- `EMPTY` — la ocasión no tiene gastos
+- `OPEN` — queda al menos una deuda generada sin liquidar
+- `SETTLED` — tiene gastos y ninguna deuda pendiente
+
+Una columna se desincronizaría la primera vez que el usuario liquida desde Debts and Loans, que es
+justo el flujo que este módulo existe para habilitar.
+
+### Invariantes de dominio (Occasions)
+
+1. `sum(shares.amount) == expense.amount`, siempre, con 2 decimales.
+2. Como máximo un `share` con `isMe: true` por gasto.
+3. `reference` único dentro de un mismo gasto.
+4. `paidBy` nunca coincide con el `share` marcado `isMe` — si pagó el usuario, `paidBy` es `null`.
+5. `currency` inmutable una vez creada la ocasión.
+6. Borrar o regenerar un gasto cuyas deudas **ya recibieron pagos** está prohibido (`OCCS_008`):
+   borraría dinero que efectivamente se movió. Primero se liquidan o revierten esos pagos.
+7. Toda deuda generada vive y muere con su `OccasionShare`.
+
+### Glosario del dominio (Occasions)
+
+| Término | Significado |
+| --- | --- |
+| **Ocasión** | El contenedor: un viaje, una cena, un plan con varias personas |
+| **Gasto** | Un desembolso dentro de la ocasión, con su total y su fecha |
+| **Parte** (share) | Lo que le tocó a una persona de un gasto. Monto fijo |
+| **Mi parte** | La parte del propio usuario (`isMe`). Nunca genera deuda |
+| **Pagó otro** | `paidBy != null`. Solo la parte propia genera deuda, hacia esa persona |
+
+---

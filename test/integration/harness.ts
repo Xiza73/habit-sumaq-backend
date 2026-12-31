@@ -23,8 +23,20 @@ import { TestDataSource } from './data-source';
  * Tables this suite writes to, in an order safe to truncate.
  * `debt_loan_payments` has an FK to `debts_loans`, so CASCADE covers it, but
  * listing both keeps the intent readable.
+ *
+ * `users` is last and is what the occasion tables hang off: `occasions.userId`
+ * has a real FK to it, unlike `debts_loans.userId`, so those specs have to seed
+ * a user rather than invent a UUID.
  */
-const TABLES = ['debt_loan_payments', 'debts_loans', 'currency_pools'];
+const TABLES = [
+  'debt_loan_payments',
+  'debts_loans',
+  'currency_pools',
+  'occasion_shares',
+  'occasion_expenses',
+  'occasions',
+  'users',
+];
 
 /**
  * Connect once and bring the schema up to date. Safe to call repeatedly —
@@ -46,6 +58,22 @@ export async function closeTestDatabase(): Promise<void> {
 /** Wipe the tables this suite owns. Call between cases, not between files. */
 export async function truncateTables(): Promise<void> {
   await TestDataSource.query(`TRUNCATE ${TABLES.map((t) => `"${t}"`).join(', ')} CASCADE`);
+}
+
+/**
+ * Inserts a user row. Needed by any table with a real FK to `users`.
+ *
+ * The unique columns are derived from the id so two calls in one test never
+ * collide on `email` or `googleId`.
+ */
+export async function seedUser(id: string): Promise<string> {
+  await TestDataSource.query(
+    `INSERT INTO "users" ("id", "googleId", "email", "name", "avatarUrl", "isActive")
+     VALUES ($1, $2, $3, $4, NULL, true)
+     ON CONFLICT ("id") DO NOTHING`,
+    [id, `google-${id}`, `${id}@test.local`, 'Test User'],
+  );
+  return id;
 }
 
 /**

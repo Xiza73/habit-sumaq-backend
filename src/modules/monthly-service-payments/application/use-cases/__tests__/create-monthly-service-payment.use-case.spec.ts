@@ -534,7 +534,11 @@ describe('CreateMonthlyServicePaymentUseCase', () => {
 
       expect(composer.createLinked).toHaveBeenCalledWith(
         FAKE_MGR,
-        expect.objectContaining({ sourceMonthlyServicePaymentId: 'payment-42' }),
+        expect.objectContaining({
+          source: { kind: 'monthly-service-payment', id: 'payment-42' },
+          // The user fronted the bill, so the participant owes them back.
+          type: DebtLoanType.LOAN,
+        }),
       );
     });
 

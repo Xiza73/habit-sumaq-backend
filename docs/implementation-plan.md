@@ -714,3 +714,55 @@ data integrity** antes de hacer A7.
 - Roles y permisos granulares
 - Historial de quick-tasks completadas (hoy se pierden al cleanup; requiere tabla de log dedicada)
 - Heatmap anual en el dashboard de Rutinas (hoy solo en la página de hábitos)
+
+## Fase 15 — Occasions (Gastos compartidos por ocasión)
+
+**Objetivo:** registrar los gastos de un viaje o plan grupal y repartirlos entre personas, de modo
+que las partes ajenas se vuelvan deudas reales visibles tanto en la ocasión como en Debts and
+Loans — una sola fila, dos vistas.
+
+**Contexto:** la mecánica ya existe. `DebtLoanSettlementComposer.createLinked()` crea deudas
+enlazadas a su origen dentro de la misma transacción, y lo usa Monthly Service Payments. El trabajo
+no es inventar el reparto: es **generalizar el origen**.
+
+### Entregables
+
+- [x] Migración: tablas `occasions`, `occasion_expenses`, `occasion_shares`, más la columna
+      `sourceOccasionShareId` (nullable, FK) en `debts_loans`.
+- [x] Entidades de dominio + repositorios (`Occasion`, `OccasionExpense`, `OccasionShare`).
+- [x] **Generalizar `CreateLinkedDebtLoanInput`**: hoy exige `sourceMonthlyServicePaymentId: string`
+      con nombre propio. Pasa a aceptar el origen que corresponda, mapeado a una de las dos columnas
+      nullable. **No** un `sourceType` + `sourceId` polimórfico: perdería integridad referencial a
+      cambio de una flexibilidad que nadie pidió, y los orígenes van a ser dos.
+      Quedó como unión discriminada `LinkedDebtSource`, y además hubo que soltar un SEGUNDO
+      supuesto: el `type` estaba clavado en `LOAN`. Sin eso, "pagó otro" era irrepresentable.
+- [x] Use cases: List, Get, Create, Update, Delete de ocasión; List, Create, Update, Delete de gasto.
+      El create de gasto genera sus deudas en la misma transacción.
+- [x] `status` derivado (`EMPTY | OPEN | SETTLED`) y agregados (`totalAmount`, `myShare`,
+      `pendingAmount`, `debtCount`, `settledDebtCount`) calculados en query, sin columnas.
+      Tres CTEs separados, **no** una cadena de joins: `occasions → expenses → shares → debts`
+      encadenado devuelve una fila por participante y `SUM(e.amount)` cuenta el gasto una vez por
+      cada uno. Hay test de integración contra Postgres real que lo prueba.
+- [ ] `DebtLoanResponseDto` gana `occasion: { id, name } | null`, para que la lista de deudas diga
+      de dónde salió cada una sin una segunda llamada. **Pendiente, en su propio slice**: obliga a
+      que `DebtsLoansModule` dependa de `OccasionsModule`, que ya depende de él — un `forwardRef`
+      mutuo por una etiqueta de display. La fila ya guarda `sourceOccasionShareId` y la
+      `description` ya dice `"Cusco 2026 · Cena del viernes"`, así que nada se pierde mientras tanto.
+- [x] Códigos `OCCS_001`–`OCCS_010` en `error-codes.md`, `DOMAIN_HTTP_MAP` y `ERROR_CODES`.
+      Se sumó `OCCS_011` (`endDate` anterior a `startDate`): sin él, el CHECK de Postgres
+      respondía 500 a un input perfectamente normal.
+- [x] Unit tests de cada use case + e2e de los endpoints. 1112 unit, 255 e2e, 36 de integración;
+      100% de statements en los use cases.
+
+### Riesgos conocidos
+
+- **Regenerar deudas al editar un gasto.** Si alguna ya recibió pagos, se rechaza (`OCCS_008`) en vez
+  de borrar dinero que se movió. El caso tiene que estar cubierto por test, no por buena intención.
+- **Cuadre de centavos.** `sum(shares) == amount` se valida en el dominio, no solo en el DTO: el
+  reparto equitativo de 100 entre 3 no da tres montos iguales, y la UI tiene que poder mandar
+  33.34 / 33.33 / 33.33.
+- **Deudas entre terceros no son representables.** Ver `business-model.md#módulo-occasions-gastos-compartidos-por-ocasión`. Cuando
+  paga otro, solo la parte propia genera deuda; las demás se guardan sin fila. Es una decisión de
+  modelo, y la doc tiene que decirlo donde se vea.
+
+---

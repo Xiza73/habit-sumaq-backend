@@ -57,6 +57,7 @@ describe('GetFinancesDashboardUseCase', () => {
       save: jest.fn(),
       softDelete: jest.fn(),
       findBySourcePaymentIds: jest.fn().mockResolvedValue([]),
+      findBySourceOccasionShareIds: jest.fn().mockResolvedValue([]),
       aggregateByReference: jest.fn().mockResolvedValue([]),
       findPendingByNormalizedReference: jest.fn(),
       findPendingByReferenceCurrencyType: jest.fn(),

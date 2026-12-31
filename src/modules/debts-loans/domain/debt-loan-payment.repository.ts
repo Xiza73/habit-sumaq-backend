@@ -45,4 +45,19 @@ export abstract class DebtLoanPaymentRepository {
    * `DebtLoan` and reverting any pool delta inside the same transaction.
    */
   abstract deleteById(id: string, manager?: EntityManager): Promise<void>;
+
+  /**
+   * Whether ANY of `debtLoanIds` has at least one payment row.
+   *
+   * One `EXISTS` instead of N `findByDebtLoanId` calls: the caller only needs
+   * to know whether real money moved against this set before it is allowed to
+   * delete or regenerate it, and loading full history to check emptiness is
+   * both slower and easy to get wrong at the call site.
+   *
+   * `status === SETTLED` is NOT the same question. A debt can be closed
+   * without a payment row (a write-off), and that one is safe to regenerate —
+   * nothing was collected. Payment rows are the only honest record of money
+   * that actually changed hands.
+   */
+  abstract existsForDebtLoanIds(debtLoanIds: string[], manager?: EntityManager): Promise<boolean>;
 }
